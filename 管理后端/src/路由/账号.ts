@@ -20,10 +20,15 @@ function 取池(请求: Request): 查询池 | undefined {
 }
 
 function 掩码手机号(原始: unknown): string {
-  if (typeof 原始 !== 'string' || !/^1[3-9]\d{9}$/.test(原始)) {
+  if (typeof 原始 !== 'string') {
     return '';
   }
-  return `${原始.slice(0, 3)}****${原始.slice(7)}`;
+  /** 账号库存 E.164（+86…），管理端历史数据是 11 位本地号，两种形态都必须能掩码 */
+  const 本地号 = 原始.startsWith('+86') ? 原始.slice(3) : 原始;
+  if (!/^1[3-9]\d{9}$/.test(本地号)) {
+    return '';
+  }
+  return `${本地号.slice(0, 3)}****${本地号.slice(7)}`;
 }
 
 /** YH-108 三角色口径：角色由服务端按三旗标列推导，三列原始布尔一律不外传，前端不得拿任一单列当二值权限判断 */
