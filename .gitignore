@@ -48,6 +48,9 @@ playwright-report/
 *.pem
 *.key
 
+# AGENTS.md 记录服务器与账号信息，仅保留本地，不入库
+AGENTS.md
+
 # ===== IDE / Editor =====
 .idea/
 .vscode/
