@@ -131,8 +131,9 @@ describe('FP-28a 用户.性别 死列读取账本（管理中心删列前置条�
     expect(扫描禁读命中()).toEqual(例外申报清单.slice().sort());
   });
 
-  it('账本正向登记：管理中心唯一的性别口径读点是 `用户.默认性别`', () => {
-    expect(账号列清单.filter((段) =>段 === 'u."默认性别"')).toHaveLength(1);
+  it('账本正向登记：管理中心唯一的性别口径读点是 `用户恋爱资料.默认性别`（别名 z）', () => {
+    expect(账号列清单.filter((段) =>段 === 'z."默认性别"')).toHaveLength(1);
+    expect(账号列清单.filter((段) =>段 === 'u."默认性别"')).toHaveLength(0);
     expect(账号列清单.filter((段) =>段 === 'u."性别"')).toHaveLength(0);
     expect(前端列定义源).toContain("枚举列('默认性别', ['账号', '性别'], '性别')");
     expect(前端列定义源).not.toMatch(/文本列\('默认性别'/);

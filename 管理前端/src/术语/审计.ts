@@ -10,6 +10,8 @@ export const 解密手机号 = '解密手机号';
 export const 查看审计 = '查看审计';
 export const 查看统计 = '查看统计';
 export const 导出审计 = '导出审计';
+export const 审批单编号 = '审批单编号';
+export const 水印 = '水印';
 export const 审核举报 = '审核举报';
 export const 审核工单 = '审核工单';
 export const 审核公告 = '审核公告';
@@ -32,6 +34,8 @@ export const 审计术语 = {
   查看审计,
   查看统计,
   导出审计,
+  审批单编号,
+  水印,
   审核举报,
   审核工单,
   审核公告,

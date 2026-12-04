@@ -390,18 +390,32 @@ async function 发布下线(请求: Request, 响应: Response, 目标类型: 'go
     throw new 校验失败(参数错误提示('dong_zuo'));
   }
   校验白名单('dong_zuo', 动作原始, 审核动作白名单);
-  const 期望映射: Record<string, string> = { fa_bu: 'yi_tong_guo', xia_xian: 'yi_fa_bu', jie_shu: 'jin_xing_zhong', guan_bi: 'dai_er_shen' };
-  const 下一映射: Record<string, Record<string, string>> = {
-    gong_gao: { fa_bu: 'yi_fa_bu', xia_xian: 'yi_xia_xian' },
-    huo_dong: { fa_bu: 'jin_xing_zhong', jie_shu: 'yi_jie_shu' },
-    shi_yan: { fa_bu: 'yun_xing_zhong', jie_shu: 'yi_jie_shu' },
+  /**
+   * 状态推进是唯一真源：期望态与下一态同表登记，避免「发布只对公告/活动/实验各自不同」
+   * 被拆成两张平行映射后漂移。实验发布后落在 运行中，结束就必须从 运行中 推进，
+   * 此前用单张 期望映射 把 结束 一律当 进行中，实验结束永远命中 0 行报 409。
+   */
+  const 状态推进表: Record<string, Record<string, { 期望: string; 下一: string }>> = {
+    gong_gao: {
+      fa_bu: { 期望: 'yi_tong_guo', 下一: 'yi_fa_bu' },
+      xia_xian: { 期望: 'yi_fa_bu', 下一: 'yi_xia_xian' },
+    },
+    huo_dong: {
+      fa_bu: { 期望: 'yi_tong_guo', 下一: 'jin_xing_zhong' },
+      jie_shu: { 期望: 'jin_xing_zhong', 下一: 'yi_jie_shu' },
+    },
+    shi_yan: {
+      fa_bu: { 期望: 'yi_tong_guo', 下一: 'yun_xing_zhong' },
+      jie_shu: { 期望: 'yun_xing_zhong', 下一: 'yi_jie_shu' },
+    },
   };
-  const 下一态 = 下一映射[目标类型][动作原始];
-  if (下一态 === undefined) {
+  const 推进 = 状态推进表[目标类型][动作原始];
+  if (推进 === undefined) {
     throw new 校验失败(参数错误提示('dong_zuo'));
   }
+  const 下一态 = 推进.下一;
   const 表 = 审核表名[目标类型];
-  const 期望态 = 期望映射[动作原始];
+  const 期望态 = 推进.期望;
   const 操作者 = (请求 as 认证请求).登录用户;
   const 操作人 = 操作者?.yongHuId ?? null;
   const 落库 = async (查: 查函数): Promise<number> => {

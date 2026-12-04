@@ -33,12 +33,12 @@ export interface 管理后端配置 {
   恢复演练间隔天: number;
   恢复目标时长分: number;
   恢复目标丢失分: number;
-  邮件主机: string;
-  邮件端口: number;
-  邮件用户名: string;
-  邮件密码: string;
-  邮件发件人: string;
-  邮件收件人: string[];
+  /** 发送新反馈通知的短信内部接口地址（和我恋爱吧后端，持有阿里云短信封装） */
+  短信内部地址: string;
+  /** 调内部接口用的共享令牌；空即视为通道未配置 */
+  短信内部令牌: string;
+  /** 新反馈短信收件人（管理员手机号），空列表即降级为只写日志 */
+  新反馈短信收件人: string[];
   管理中心公网地址: string;
   新反馈轮询秒: number;
   登录失败上限: number;
@@ -118,12 +118,11 @@ export function 当前配置(): 管理后端配置 {
     恢复演练间隔天: 取环境整数('HUI_FU_YAN_LIAN_JIAN_GE_TIAN', 90),
     恢复目标时长分: 取环境整数('HUI_FU_MU_BIAO_SHI_CHANG_FEN', 60),
     恢复目标丢失分: 取环境整数('HUI_FU_MU_BIAO_DIU_SHI_FEN', 15),
-    邮件主机: (process.env.SMTP_ZHU_JI ?? '').trim(),
-    邮件端口: 取环境整数('SMTP_DUAN_KOU', 465),
-    邮件用户名: (process.env.SMTP_YONG_HU_MING ?? '').trim(),
-    邮件密码: process.env.SMTP_MI_MA ?? '',
-    邮件发件人: (process.env.GAO_JING_FA_JIAN_REN ?? '').trim(),
-    邮件收件人: 取环境列表('GAO_JING_SHOU_JIAN_REN'),
+    短信内部地址: (process.env.DUAN_XIN_NEI_BU_DI_ZHI ?? 'http://127.0.0.1:3000').trim(),
+    短信内部令牌: (process.env.INTERNAL_TOKEN ?? '').trim(),
+    新反馈短信收件人: 取环境列表('XIN_FAN_KUI_DUAN_XIN_SHOU_JIAN_REN').length > 0
+      ? 取环境列表('XIN_FAN_KUI_DUAN_XIN_SHOU_JIAN_REN')
+      : 取环境列表('ADMIN_PHONES'),
     管理中心公网地址: (process.env.GUAN_LI_ZHONG_XIN_GONG_WANG_DI_ZHI ?? 'https://guanli.xuanruimu.top').trim(),
     新反馈轮询秒: 取环境整数('XIN_FAN_KUI_LUN_XUN_MIAO', 60),
     登录失败上限: 取环境整数('DENG_LU_SHI_BAI_SHANG_XIAN', 5),

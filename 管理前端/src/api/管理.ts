@@ -348,6 +348,49 @@ export async function 审核多项处理(目标类型: string, 正文: 审核多
   return 解析包络<表格行>(响应.data).数据;
 }
 
+export type 审核发布正文 = {
+  mu_biao_id: string;
+  dong_zuo: 'fa_bu' | 'xia_xian' | 'jie_shu';
+  /** 规则16：服务端要求高危写带二次确认，'true'/'1' 一律视为未确认 */
+  que_ren?: boolean;
+};
+
+/** 发布下线只对公告/活动/实验开放，路径段仍由 审核路径段 单点提供，不另起第二份映射 */
+const 发布目标类型集: ReadonlySet<string> = new Set(['gong_gao', 'huo_dong', 'shi_yan']);
+
+export async function 审核发布(目标类型: string, 正文: 审核发布正文): Promise<封禁写入结果> {
+  if (!发布目标类型集.has(目标类型)) {
+    throw 创建前端错误(通用文案.请求失败, 前端错误码.本地校验);
+  }
+  const 路径段 = 取审核路径段(目标类型);
+  const 响应: 响应包装 = await 请求实例.post(`/api/guan-li/${路径段}-fa-bu`, 正文);
+  return 解析包络<封禁写入结果>(响应.data).数据;
+}
+
+export function 解密手机号(用户编号: string): Promise<表格行> {
+  return 取详情<表格行>(`/api/guan-li/zhang-hao-jie-mi/${用户编号}`);
+}
+
+export type 审计导出查询 = 分页查询 & {
+  shen_pi_dan: string;
+  shi_jian_lei_xing?: string;
+  yong_hu_id?: string;
+  lei_xing?: string;
+  kai_shi_shi_jian?: string;
+  jie_shu_shi_jian?: string;
+};
+
+export type 审计导出结果 = {
+  shui_yin: string;
+  shen_pi_dan: string;
+  lie_biao: 表格行[];
+};
+
+export async function 导出审计(查询: 审计导出查询): Promise<审计导出结果> {
+  const 响应: 响应包装 = await 请求实例.get('/api/guan-li/shen-ji-dao-chu', { params: { ...查询 } });
+  return 解析包络<审计导出结果>(响应.data).数据;
+}
+
 export function 处理记录列表(查询: 处理记录查询 = {}): Promise<列表结果<表格行>> {
   return 取列表<表格行>('/api/guan-li/liu-hen', { ...查询 });
 }

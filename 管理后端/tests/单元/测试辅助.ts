@@ -42,6 +42,13 @@ export function 创建模拟缓存(预置: Record<string, string> = {}) {
       表.set(键, 值);
       return 'OK';
     },
+    setNx: async (键: string, 值: string): Promise<boolean> => {
+      if (表.has(键)) {
+        return false;
+      }
+      表.set(键, 值);
+      return true;
+    },
     del: async (键: string): Promise<unknown> => (表.delete(键) ? 1 : 0),
     publish: async (频道: string, 消息: string): Promise<unknown> => {
       订阅回调.get(频道)?.(消息);
@@ -76,6 +83,7 @@ export function 创建测试应用(
     缓存?: {
       get: (键: string) => Promise<string | null>;
       set: (键: string, 值: string, 存活秒?: number) => Promise<unknown>;
+      setNx: (键: string, 值: string, 存活秒: number) => Promise<boolean>;
       del: (键: string) => Promise<unknown>;
       publish: (频道: string, 消息: string) => Promise<unknown>;
       subscribe: (频道: string, 回调: (消息: string) => void) => Promise<() => void>;
