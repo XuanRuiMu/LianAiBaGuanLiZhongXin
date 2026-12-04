@@ -39,6 +39,8 @@ export interface 管理后端配置 {
   短信内部令牌: string;
   /** 新反馈短信收件人（管理员手机号），空列表即降级为只写日志 */
   新反馈短信收件人: string[];
+  /** 新反馈通知方式：默认 ri-zhi（只写日志），企业主体补齐短信资质后可切 duan-xin */
+  新反馈通知方式: 'ri-zhi' | 'duan-xin';
   管理中心公网地址: string;
   新反馈轮询秒: number;
   登录失败上限: number;
@@ -123,6 +125,7 @@ export function 当前配置(): 管理后端配置 {
     新反馈短信收件人: 取环境列表('XIN_FAN_KUI_DUAN_XIN_SHOU_JIAN_REN').length > 0
       ? 取环境列表('XIN_FAN_KUI_DUAN_XIN_SHOU_JIAN_REN')
       : 取环境列表('ADMIN_PHONES'),
+    新反馈通知方式: (process.env.XIN_FAN_KUI_TONG_ZHI_FANG_SHI ?? 'ri-zhi').trim() === 'duan-xin' ? 'duan-xin' : 'ri-zhi',
     管理中心公网地址: (process.env.GUAN_LI_ZHONG_XIN_GONG_WANG_DI_ZHI ?? 'https://guanli.xuanruimu.top').trim(),
     新反馈轮询秒: 取环境整数('XIN_FAN_KUI_LUN_XUN_MIAO', 60),
     登录失败上限: 取环境整数('DENG_LU_SHI_BAI_SHANG_XIAN', 5),

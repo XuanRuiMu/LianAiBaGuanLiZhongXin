@@ -378,7 +378,7 @@ describe('新反馈扫描与短信通知', () => {
       },
       { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
     ]);
-    const 基础 = { 池: 自备.池, 缓存, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000 };
+    const 基础 = { 池: 自备.池, 缓存, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000, 通知方式: 'duan-xin' as const };
     const 未配置 = { 内部地址: 'http://127.0.0.1:9', 内部令牌: '', 收件人: [] as string[] };
     expect(await 扫描一轮({ ...基础, 短信配置: 未配置 })).toBe(0);
     expect(自备.查询记录.filter((项) => 项.文本.startsWith('SELECT') && 项.文本.includes('FROM "意见反馈"'))).toHaveLength(0);
@@ -442,7 +442,7 @@ describe('新反馈短信去重、重试上限与降级', () => {
         { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
       ]);
       表.set('guan_li_fan_kui_you_biao:lianaiba', '2026-12-04T01:00:00.000Z');
-      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000 };
+      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000, 通知方式: 'duan-xin' as const };
       expect(await 扫描一轮(基础)).toBe(1);
       expect(短信.收到).toHaveLength(1);
       expect(JSON.parse(短信.收到[0]).shou_ji_hao).toBe('16622370059');
@@ -470,7 +470,7 @@ describe('新反馈短信去重、重试上限与降级', () => {
         { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
       ]);
       表.set('guan_li_fan_kui_you_biao:lianaiba', '2026-12-04T01:00:00.000Z');
-      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000 };
+      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000, 通知方式: 'duan-xin' as const };
       expect(await 扫描一轮(基础)).toBe(0);
       expect(短信.收到).toHaveLength(3);
       expect([...表.keys()].some((键) => 键.startsWith('guan_li_fan_kui_tong_zhi:lianaiba:fk_2:') && 表.get(键)!.includes('发送失败'))).toBe(true);
@@ -491,7 +491,7 @@ describe('新反馈短信去重、重试上限与降级', () => {
         { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
       ]);
       表.set('guan_li_fan_kui_you_biao:lianaiba', '2026-12-04T01:00:00.000Z');
-      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000 };
+      const 基础 = { 池: 自备.池, 缓存, 短信配置: 短信.配置, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000, 通知方式: 'duan-xin' as const };
       expect(await 扫描一轮(基础)).toBe(0);
       expect(短信.收到).toHaveLength(1);
       expect([...表.keys()].some((键) => 键.startsWith('guan_li_fan_kui_tong_zhi:lianaiba:fk_3:') && 表.get(键)!.includes('通道未就绪'))).toBe(true);
@@ -512,7 +512,7 @@ describe('新反馈短信去重、重试上限与降级', () => {
         { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
       ]);
       表.set('guan_li_fan_kui_you_biao:lianaiba', '2026-12-04T01:00:00.000Z');
-      const 基础 = { 池: 自备.池, 缓存, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000 };
+      const 基础 = { 池: 自备.池, 缓存, 公网地址: 'https://guanli.xuanruimu.top', 间隔毫秒: 60000, 通知方式: 'duan-xin' as const };
       const 无令牌 = { 内部地址: 短信.配置.内部地址, 内部令牌: '', 收件人: ['16622370059'] };
       expect(await 扫描一轮({ ...基础, 短信配置: 无令牌 })).toBe(0);
       const 无收件人 = { 内部地址: 短信.配置.内部地址, 内部令牌: 'ling-pai', 收件人: [] as string[] };
@@ -521,5 +521,40 @@ describe('新反馈短信去重、重试上限与降级', () => {
     } finally {
       短信.服务.close();
     }
+  });
+});
+
+describe('通知方式默认只写日志', () => {
+  it('ri-zhi 模式一个新请求都不发，且不抛错', async () => {
+    const 缓存表 = new Map<string, string>();
+    const 缓存 = {
+      get: async (键: string): Promise<string | null> => 缓存表.get(键) ?? null,
+      set: async (键: string, 值: string): Promise<unknown> => {
+        缓存表.set(键, 值);
+        return 'OK';
+      },
+      del: async (): Promise<unknown> => 0,
+      publish: async (): Promise<unknown> => 0,
+      subscribe: async (): Promise<() => void> => () => undefined,
+      setNx: async (): Promise<boolean> => true,
+    };
+    const 自备 = 建反馈池([
+      {
+        匹配: /FROM "意见反馈" WHERE/,
+        行: [{ 编号: 'fk_log', 提交时间: '2026-12-04T02:00:00.000Z', 分类: '缺陷', 内容: '只记日志' }],
+      },
+      { 匹配: /FROM "GTA6玩家反馈" WHERE/, 行: [] },
+    ]);
+    缓存表.set('guan_li_fan_kui_you_biao:lianaiba', '2026-12-04T01:00:00.000Z');
+    const 结果 = await 扫描一轮({
+      池: 自备.池,
+      缓存,
+      短信配置: { 内部地址: 'http://127.0.0.1:9', 内部令牌: 'ling-pai', 收件人: ['16622370059'] },
+      公网地址: 'https://guanli.xuanruimu.top',
+      间隔毫秒: 60000,
+      通知方式: 'ri-zhi',
+    });
+    expect(结果).toBe(0);
+    expect(缓存表.get('guan_li_fan_kui_you_biao:lianaiba')).toBeDefined();
   });
 });
