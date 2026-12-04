@@ -461,6 +461,7 @@ describe('FP-04 路由切换过渡接线', () => {
       '/shen-ji',
       '/tong-ji',
       '/shen-he',
+      '/fan-kui',
     ]);
   });
 
@@ -472,6 +473,7 @@ describe('FP-04 路由切换过渡接线', () => {
       'cha_kan',
       'cha_kan',
       'tong_ji_xie',
+      'cha_kan',
       'cha_kan',
     ]);
   });
@@ -1211,7 +1213,7 @@ describe('FP-08 离场语义与站点归类修正', () => {
 
   it('QueRenCeng 的 aria 锚点实例内唯一，全站挂载点按台账登记为两处', () => {
     const 挂载点 = vue源清单().filter((文件) => 文件 !== 'src/components/QueRenCeng.vue' && /<QueRenCeng[\s>]/.test(读(文件)));
-    expect(挂载点, '台账 P8 登记两处挂载点；新增站点要先同步 §十 台账与站点数').toEqual(['src/views/审核运营.vue', 'src/views/账号列表.vue']);
+    expect(挂载点, '台账 P8 登记三处挂载点；新增站点要先同步 §十 台账与站点数').toEqual(['src/views/反馈.vue', 'src/views/审核运营.vue', 'src/views/账号列表.vue']);
     const 声明 = 读('src/components/QueRenCeng.vue');
     const 锚点 = [...声明.matchAll(/(:?)aria-(?:labelledby|describedby)="([^"]+)"/g)].map((匹) => ({ 静态: 匹[1] === '', 值: 匹[2] }));
     expect(锚点).toHaveLength(2);

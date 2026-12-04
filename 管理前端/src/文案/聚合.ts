@@ -8,6 +8,7 @@ import { 封禁文案 } from './封禁';
 import { 审计文案 } from './审计';
 import { 统计文案 } from './统计';
 import { 审核文案 } from './审核';
+import { 反馈文案 } from './反馈';
 
 export const 文案 = {
   通用: 通用文案,
@@ -20,6 +21,7 @@ export const 文案 = {
   审计: 审计文案,
   统计: 统计文案,
   审核: 审核文案,
+  反馈: 反馈文案,
 } as const;
 
 export type 文案分类 = keyof typeof 文案;

@@ -535,6 +535,7 @@ describe('YH-108 前端消费点与角色能力矩阵同源', () => {
       '/shen-ji': 'cha_kan',
       '/tong-ji': 'tong_ji_xie',
       '/shen-he': 'cha_kan',
+      '/fan-kui': 'cha_kan',
     };
     for (const 项 of 条目) {
       expect(期望映射[项.路径], `菜单条目 ${项.路径} 未在守卫映射表内`).toBe(项.能力);

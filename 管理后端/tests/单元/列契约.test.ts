@@ -96,6 +96,15 @@ function 取常量列(相对路径: string, 声明: string): string[] {
   return 解析列清单(取常量原文(相对路径, 声明).split(/\s+FROM\s/i)[0]);
 }
 
+function 取反馈列表列(): string[] {
+  const 源 = fs.readFileSync(path.resolve(__dirname, '../../src/反馈/统一反馈.ts'), 'utf8');
+  const 命中 = /const 反馈列表列 =\s*'([^']+)'/.exec(源);
+  if (!命中) {
+    throw new Error('统一反馈.ts 里取不到 反馈列表列 的列清单，列契约无法执行');
+  }
+  return 解析列清单(命中[1]);
+}
+
 function 取审核公共列(): string[] {
   const 源 = 读(路由根, '审核.ts');
   const 起 = 源.indexOf('function 审核列表列(');
@@ -220,6 +229,12 @@ const 契约清单: readonly 契约登记[] = [
     后端列: () => 取查询列('审计.ts', '审计日志', '"详情"'),
     前端表: ['审计日志'],
     未上屏: ['ID'],
+  },
+  {
+    标题: '统一反馈列表（两产品归一化列）',
+    后端列: 取反馈列表列,
+    前端表: ['反馈列表'],
+    未上屏: ['产品'],
   },
   {
     标题: '审核列表（五类目标公共列）',

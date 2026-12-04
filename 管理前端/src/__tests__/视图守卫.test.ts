@@ -1156,7 +1156,7 @@ describe('FP-14 B-04 枚举筛选一律下拉', () => {
       通用文案.全部,
       ...审计分类选项.map((项) => 项.文案),
     ]);
-    expect(审计事件选项.length).toBe(19);
+    expect(审计事件选项.length).toBe(21);
     expect(审计分类选项.length).toBe(1);
 
     const { default: 审核页 } = await import('../views/审核运营.vue');

@@ -16,6 +16,8 @@ export const 审核公告 = '审核公告';
 export const 审核活动 = '审核活动';
 export const 审核实验 = '审核实验';
 export const 多项审核 = '多项审核';
+export const 回复反馈 = '回复反馈';
+export const 更改反馈状态 = '更改反馈状态';
 
 export const 审计术语 = {
   明细,
@@ -36,4 +38,6 @@ export const 审计术语 = {
   审核活动,
   审核实验,
   多项审核,
+  回复反馈,
+  更改反馈状态,
 } as const;

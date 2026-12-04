@@ -31,6 +31,7 @@ const 导航 = [
   { 路径: '/shen-ji', 文案键: '审计日志', 图标名: 'shen-ji', 需能力: 'cha_kan' },
   { 路径: '/tong-ji', 文案键: '统计图表', 图标名: 'tong-ji', 需能力: 'tong_ji_xie' },
   { 路径: '/shen-he', 文案键: '审核运营', 图标名: 'jing-shi', 需能力: 'cha_kan' },
+  { 路径: '/fan-kui', 文案键: '意见反馈', 图标名: 'jing-shi', 需能力: 'cha_kan' },
 ] as const;
 
 // YH-108 菜单条目按服务端下发的能力位过滤，条目→能力的对应关系只有这一份

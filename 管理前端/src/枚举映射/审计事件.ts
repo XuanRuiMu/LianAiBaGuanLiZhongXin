@@ -21,7 +21,9 @@ export type 审计事件码 =
   | 'guan_li_shen_he_gong_gao'
   | 'guan_li_shen_he_huo_dong'
   | 'guan_li_shen_he_shi_yan'
-  | 'guan_li_pi_liang_shen_he';
+  | 'guan_li_pi_liang_shen_he'
+  | 'guan_li_hui_fu_fan_kui'
+  | 'guan_li_fan_kui_gai_zhuang_tai';
 
 export const 审计事件文案键表 = {
   guan_li_deng_lu: 审计枚举文案.事件管理员登录,
@@ -43,6 +45,8 @@ export const 审计事件文案键表 = {
   guan_li_shen_he_huo_dong: 审计枚举文案.事件审核活动,
   guan_li_shen_he_shi_yan: 审计枚举文案.事件审核实验,
   guan_li_pi_liang_shen_he: 审计枚举文案.事件多项审核,
+  guan_li_hui_fu_fan_kui: 审计枚举文案.事件回复反馈,
+  guan_li_fan_kui_gai_zhuang_tai: 审计枚举文案.事件更改反馈状态,
 } as const satisfies Record<审计事件码, string>;
 
 export const 审计事件族: 族定义 = {

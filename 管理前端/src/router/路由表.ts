@@ -62,6 +62,12 @@ export const 路由表: RouteRecordRaw[] = [
     component: () => import('../views/审核运营.vue'),
     meta: { xuYaoDengLu: true },
   },
+  {
+    path: '/fan-kui',
+    name: 'yiJianFanKui',
+    component: () => import('../views/反馈.vue'),
+    meta: { xuYaoDengLu: true },
+  },
   { path: '/:pathMatch(.*)*', redirect: '/deng-lu' },
 ];
 

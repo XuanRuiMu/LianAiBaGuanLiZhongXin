@@ -70,6 +70,8 @@ export const 审计事件白名单: readonly string[] = [
   'guan_li_shen_he_huo_dong',
   'guan_li_shen_he_shi_yan',
   'guan_li_pi_liang_shen_he',
+  'guan_li_hui_fu_fan_kui',
+  'guan_li_fan_kui_gai_zhuang_tai',
 ];
 
 export function 参数错误提示(字段标识: string): string {

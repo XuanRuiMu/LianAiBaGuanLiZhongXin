@@ -25,6 +25,7 @@ import {
   刷新令牌缓存前缀,
 } from '../会话';
 import { 取管理角色, 取角色能力, type GuanLiJiaoSe } from '../中间件/管理员';
+import { 取真实IP } from '../真实IP';
 import type { 认证请求 } from '../中间件/认证';
 
 function 取池(请求: Request): 查询池 | undefined {
@@ -35,9 +36,71 @@ function 取缓存(请求: Request): 缓存客户端 | undefined {
   return (请求.app.locals as { 缓存?: 缓存客户端 }).缓存;
 }
 
-/** YH-108 登录取用户语句导出为常量：真连库模式契约据此检出缺列，禁测试另抄一份 */
+/** 登录失败计数：对端+手机号折算一次，账号维度另计一次；成功后清两条键 */
+const 登录失败前缀 = 'guan_li_deng_lu_shi_bai:';
+
+function 失败键(维度: string, 值: string): string {
+  return `${登录失败前缀}${维度}:${值}`;
+}
+
+async function 取失败次数(缓存: 缓存客户端 | undefined, 键: string): Promise<number> {
+  if (!缓存) {
+    return 0;
+  }
+  try {
+    const 现值 = await 缓存.get(键);
+    return 现值 === null ? 0 : Number(现值) || 0;
+  } catch (错误) {
+    日志.警告('管理登录', '登录失败计数读取失败，本轮按未锁定处理', {
+      错误: 错误 instanceof Error ? 错误.message : String(错误),
+    });
+    return 0;
+  }
+}
+
+async function 记一次失败(
+  缓存: 缓存客户端 | undefined,
+  键: string,
+  窗口秒: number,
+): Promise<void> {
+  if (!缓存) {
+    return;
+  }
+  try {
+    const 次数 = await 取失败次数(缓存, 键);
+    await 缓存.set(键, String(次数 + 1), 窗口秒);
+  } catch (错误) {
+    日志.警告('管理登录', '登录失败计数写入失败，锁定可能延后生效', {
+      错误: 错误 instanceof Error ? 错误.message : String(错误),
+    });
+  }
+}
+
+async function 清失败(缓存: 缓存客户端 | undefined, 键: string): Promise<void> {
+  if (!缓存) {
+    return;
+  }
+  try {
+    await 缓存.del(键);
+  } catch (错误) {
+    日志.警告('管理登录', '登录失败计数清除失败', {
+      错误: 错误 instanceof Error ? 错误.message : String(错误),
+    });
+  }
+}
+
+/**
+ * YH-108 登录取用户语句导出为常量：真连库模式契约据此检出缺列，禁测试另抄一份。
+ * 账号库把手机号存成 E.164（+86 开头），管理端表单收 11 位本地号，故按两种形态一起查，
+ * 避免「账号存在却永远登不上」这种只有连真库才暴露的偏差。
+ */
 export const 登录取用户语句 =
-  'SELECT "ID", "手机号", "用户名", "密码哈希", "管理员", "运营", "审核员" FROM "用户" WHERE "手机号" = $1 LIMIT 1';
+  'SELECT "ID", "手机号", "用户名", "密码哈希", "管理员", "运营", "审核员" FROM "用户" WHERE "手机号" = ANY($1::text[]) LIMIT 1';
+
+export function 手机号候选取值(手机号: string): string[] {
+  const 候选 = [手机号, `+86${手机号}`];
+  return [...new Set(候选)];
+}
 
 export function 创建登录路由(写限流: RequestHandler): Router {
   const 路由 = Router();
@@ -57,8 +120,32 @@ export function 创建登录路由(写限流: RequestHandler): Router {
     if (密码.length < 8 || 密码.length > 200 || !/[A-Za-z]/.test(密码) || !/[0-9]/.test(密码)) {
       throw new 校验失败(取文案('登录', '账号或密码错误'));
     }
-    const 行 = await 池.query(登录取用户语句, [手机号]);
+    const 缓存 = 取缓存(请求);
+    const 配置 = 当前配置();
+    const 对端键 = 失败键('dui-duan', `${取真实IP(请求)}|${手机号}`);
+    const 账号键 = 失败键('zhang-hao', 手机号);
+    const [对端失败次数, 账号失败次数] = await Promise.all([
+      取失败次数(缓存, 对端键),
+      取失败次数(缓存, 账号键),
+    ]);
+    if (对端失败次数 >= 配置.登录失败上限 || 账号失败次数 >= 配置.账号失败上限) {
+      const 等待毫秒 = Math.min(配置.登录失败窗口秒, 配置.账号失败窗口秒) * 1000;
+      日志.警告('管理登录', '登录失败次数超限，本轮拒绝', {
+        对端失败次数,
+        账号失败次数,
+      });
+      失败响应(响应, 429, 取文案('通用', '请求过于频繁'), 错误码.请求过频, { retryAfterMs: 等待毫秒 });
+      return;
+    }
+    const 记失败 = async (): Promise<void> => {
+      await Promise.all([
+        记一次失败(缓存, 对端键, 配置.登录失败窗口秒),
+        记一次失败(缓存, 账号键, 配置.账号失败窗口秒),
+      ]);
+    };
+    const 行 = await 池.query(登录取用户语句, [手机号候选取值(手机号)]);
     if (行.rows.length === 0) {
+      await 记失败();
       await bcrypt.hash(密码, 12);
       throw new 校验失败(取文案('登录', '账号或密码错误'));
     }
@@ -66,6 +153,7 @@ export function 创建登录路由(写限流: RequestHandler): Router {
     const 哈希 = typeof 目标['密码哈希'] === 'string' ? String(目标['密码哈希']) : '';
     const 通过 = 哈希 ? await bcrypt.compare(密码, 哈希) : false;
     if (!通过) {
+      await 记失败();
       throw new 校验失败(取文案('登录', '账号或密码错误'));
     }
     // YH-108 三角色登录链路接通：超管/运营/审核员任一旗标即可登录，无旗标403
@@ -74,6 +162,8 @@ export function 创建登录路由(写限流: RequestHandler): Router {
       失败响应(响应, 403, 取文案('通用', '无管理员权限'), 错误码.无管理身份);
       return;
     }
+    await 清失败(缓存, 对端键);
+    await 清失败(缓存, 账号键);
     const 用户编号 = String(目标['ID']);
     const 令牌有效期 = 当前配置().令牌有效期;
     // YH-031 签发算法白名单HS256显式声明；jiaoSe仅作回显标识，后续请求角色一律服务端查库（按用户编号取角色）
@@ -82,7 +172,6 @@ export function 创建登录路由(写限流: RequestHandler): Router {
       当前配置().令牌密钥,
       { expiresIn: 令牌有效期, algorithm: 'HS256', jwtid: `guan-li-${Date.now()}-${用户编号.slice(0, 8)}` } as jwt.SignOptions,
     );
-    const 缓存 = 取缓存(请求);
     if (缓存) {
       try {
         await 缓存.set(`guan_li_deng_lu:${用户编号}`, String(Date.now()), 当前配置().访问令牌有效秒);

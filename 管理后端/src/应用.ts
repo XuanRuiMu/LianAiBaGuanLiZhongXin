@@ -24,6 +24,7 @@ import { 创建审核路由 } from './路由/审核';
 import { 创建登录路由, 创建身份路由 } from './路由/登录';
 import { 创建登出路由 } from './会话';
 import { 创建管理写路由 } from './路由/管理写';
+import { 创建反馈路由 } from './路由/反馈';
 
 export interface 应用选项 {
   池?: 查询池;
@@ -69,9 +70,12 @@ function 是否内网地址(地址: string): boolean {
 }
 
 export function 是否允许源地址(地址: string | undefined): boolean {
-  const 白名单 = 当前配置().内网白名单;
-  if (白名单.length > 0) {
-    return typeof 地址 === 'string' && 白名单.includes(地址);
+  const 配置 = 当前配置();
+  if (配置.内网白名单.length > 0) {
+    return typeof 地址 === 'string' && 配置.内网白名单.includes(地址);
+  }
+  if (配置.允许公网来源) {
+    return typeof 地址 === 'string' && 地址.length > 0;
   }
   return typeof 地址 === 'string' && 是否内网地址(地址);
 }
@@ -202,6 +206,7 @@ export function 创建应用(选项: 应用选项 = {}) {
   管理路由.use(创建统计路由());
   管理路由.use(创建审核路由(创建写限流(选项.写限流 ?? {}, 选项.缓存)));
   管理路由.use(创建管理写路由(创建写限流(选项.写限流 ?? {}, 选项.缓存)));
+  管理路由.use(创建反馈路由(创建写限流(选项.写限流 ?? {}, 选项.缓存)));
   应用.use('/api/guan-li', 管理路由);
 
   应用.use((请求: Request, 响应: Response): void => {

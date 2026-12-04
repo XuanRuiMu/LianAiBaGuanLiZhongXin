@@ -1,5 +1,5 @@
 export const 接口基地址: string =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:3100';
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
 export const 请求超时毫秒 = 15000;
 

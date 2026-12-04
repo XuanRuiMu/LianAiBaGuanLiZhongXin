@@ -99,7 +99,7 @@ describe('FP-08 内联 eslint 规则：no-visible-cn-literal', () => {
     const 缩水 = [...分类集, ...键名集].filter((项) => !词典坐标.has(项));
     expect(越界).toEqual([]);
     expect(缩水).toEqual([]);
-    expect(分类集.size).toBe(10);
+    expect(分类集.size).toBe(11);
     expect(键名集.size).toBeGreaterThanOrEqual(180);
   });
 

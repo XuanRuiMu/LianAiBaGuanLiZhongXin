@@ -4,6 +4,7 @@ import { 创建缓存 } from './缓存';
 import { 创建应用 } from './应用';
 import { 订阅失效广播 } from './中间件/管理员';
 import { 日志 } from './日志';
+import { 启动新反馈轮询 } from './反馈/新反馈轮询';
 
 /**
  * 启动提权（BOOTSTRAP_ADMIN=1 时把 ADMIN_PHONES 里的号码置为超管）。
@@ -76,6 +77,26 @@ async function 启动(): Promise<void> {
   } catch (错误) {
     日志.警告('启动', '失效广播订阅失败，降级为本实例缓存', { 错误: 错误 instanceof Error ? 错误.message : String(错误) });
   }
+  const 停止轮询 = 启动新反馈轮询({
+    池,
+    缓存,
+    邮件配置: {
+      主机: 配置.邮件主机,
+      端口: 配置.邮件端口,
+      用户名: 配置.邮件用户名,
+      密码: 配置.邮件密码,
+      发件人: 配置.邮件发件人,
+      收件人: 配置.邮件收件人,
+    },
+    公网地址: 配置.管理中心公网地址,
+    间隔毫秒: 配置.新反馈轮询秒 * 1000,
+  });
+  const 收尾 = (): void => {
+    停止轮询();
+    process.exit(0);
+  };
+  process.once('SIGTERM', 收尾);
+  process.once('SIGINT', 收尾);
   应用.listen(配置.端口, () => {
     日志.信息('启动', '管理后端已启动', { 端口: 配置.端口, 环境: 配置.运行环境 });
   });

@@ -229,7 +229,7 @@ describe('FP-02 映射值域全覆盖守卫', () => {
     expect(后端白名单.审核状态).toHaveLength(10);
     expect(后端白名单.优先级).toHaveLength(4);
     expect(后端白名单.审验结论).toHaveLength(3);
-    expect(后端白名单.审计事件).toHaveLength(19);
+    expect(后端白名单.审计事件).toHaveLength(21);
     expect(后端白名单.发送方).toHaveLength(3);
     expect(后端白名单.严重程度).toHaveLength(3);
     expect(管理角色值域).toHaveLength(3);

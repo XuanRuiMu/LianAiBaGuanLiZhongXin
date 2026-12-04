@@ -486,7 +486,7 @@ describe('FP-01 术语单源守卫', () => {
   it('词典键名不沿用旧称：全部分类键名扫描命中零', () => {
     const 分类清单 = 词典全部分类();
     const 键清单 = 分类清单.flatMap((分类) => 词典键名(分类));
-    expect(分类清单).toHaveLength(10);
+    expect(分类清单).toHaveLength(11);
     expect(键清单.length).toBeGreaterThanOrEqual(260);
     expect(键名命中(键清单)).toEqual([]);
     expect(键清单.some((键) => 键.includes('夺舍'))).toBe(false);
@@ -524,7 +524,7 @@ describe('FP-01 术语单源守卫', () => {
     expect(词典文件清单).toEqual(
       expect.arrayContaining(['通用', '导航', '登录', '账号', '聊天', '思考', '封禁', '审计', '统计', '审核'].map((分类) => `${词典目录}/${分类}.ts`)),
     );
-    expect(词典文件清单.length).toBe(17);
+    expect(词典文件清单.length).toBe(18);
     expect(词典文件清单.flatMap((路径) => 校验单源(读(路径)))).toEqual([]);
   });
 
@@ -608,6 +608,7 @@ describe('FP-01 术语单源守卫', () => {
         '严重程度.ts',
         '管理角色.ts',
         '申诉状态.ts',
+        '反馈状态.ts',
         '基础.ts',
       ].sort(),
     );

@@ -61,9 +61,34 @@ export function 取角色能力(角色: GuanLiJiaoSe | null): readonly GuanLiNen
 export function 清空管理员缓存(用户编号?: string): void {
   if (用户编号) {
     角色缓存.delete(用户编号);
+    在册缓存.delete(用户编号);
     return;
   }
   角色缓存.clear();
+  在册缓存.clear();
+}
+
+const 在册缓存毫秒 = 10 * 60 * 1000;
+const 在册缓存 = new Map<string, number>();
+
+/**
+ * 生产库把账号与业务表拆开：'用户' 是账号库外部表，本地 '用户编号' 只存 ID 作为外键锚点，
+ * 审计日志/通知 的 发送者ID 都指向它。管理员账号若没进这张锚点表，写审计就会撞外键、
+ * 整个回复事务回滚。门禁处做一次幂等补登，按用户缓存 10 分钟，不额外增加请求负担。
+ */
+async function 确保用户编号在册(池: 查询池, 用户编号: string): Promise<void> {
+  const 到期 = 在册缓存.get(用户编号);
+  if (到期 !== undefined && 到期 > Date.now()) {
+    return;
+  }
+  try {
+    await 池.query('INSERT INTO "用户编号" ("ID") VALUES ($1) ON CONFLICT DO NOTHING', [用户编号]);
+    在册缓存.set(用户编号, Date.now() + 在册缓存毫秒);
+  } catch (错误) {
+    日志.警告('管理员门禁', '用户编号锚点补登失败，写审计可能撞外键', {
+      错误: 错误 instanceof Error ? 错误.message : String(错误),
+    });
+  }
 }
 
 const 失效广播频道 = 'guan_li_shi_xiao';
@@ -150,6 +175,7 @@ export async function 管理员门禁(请求: Request, 响应: Response, 下一�
       return;
     }
     (请求 as 认证请求 & { 管理角色?: GuanLiJiaoSe }).管理角色 = 角色;
+    await 确保用户编号在册(池, 登录用户.yongHuId);
     下一步();
   } catch (错误) {
     响应归一化错误(响应, 错误, '管理员门禁', 请求);

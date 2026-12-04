@@ -5,6 +5,7 @@ export const 页面封禁管理 = '封禁管理';
 export const 页面审计日志 = '审计日志';
 export const 页面统计图表 = '统计图表';
 export const 页面审核运营 = '审核运营';
+export const 页面意见反馈 = '意见反馈';
 export const 用户编号 = '用户编号';
 export const 角色编号 = '角色编号';
 export const 手机号 = '手机号';
@@ -33,6 +34,7 @@ export const 公共术语 = {
   页面审计日志,
   页面统计图表,
   页面审核运营,
+  页面意见反馈,
   用户编号,
   角色编号,
   手机号,
