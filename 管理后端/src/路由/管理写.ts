@@ -15,6 +15,7 @@ import type { 认证请求 } from '../中间件/认证';
 import type { 缓存客户端 } from '../缓存';
 import {
   广播管理员失效,
+  管理产品,
   管理角色清单,
   type GuanLiJiaoSe,
 } from '../中间件/管理员';
@@ -55,18 +56,12 @@ async function 写审计(
   }
 }
 
-// YH-108 三角色授予/回收：列标识只出自本表常量，入参先过角色白名单，禁任意标识进SQL
-const 角色授予语句: Record<GuanLiJiaoSe, string> = {
-  chao_guan: 'UPDATE "用户" SET "管理员" = TRUE, "更新时间" = NOW() WHERE "ID" = $1',
-  yun_ying: 'UPDATE "用户" SET "运营" = TRUE, "更新时间" = NOW() WHERE "ID" = $1',
-  shen_he_yuan: 'UPDATE "用户" SET "审核员" = TRUE, "更新时间" = NOW() WHERE "ID" = $1',
-};
-
-const 角色回收语句: Record<GuanLiJiaoSe, string> = {
-  chao_guan: 'UPDATE "用户" SET "管理员" = FALSE, "更新时间" = NOW() WHERE "ID" = $1',
-  yun_ying: 'UPDATE "用户" SET "运营" = FALSE, "更新时间" = NOW() WHERE "ID" = $1',
-  shen_he_yuan: 'UPDATE "用户" SET "审核员" = FALSE, "更新时间" = NOW() WHERE "ID" = $1',
-};
+// 统一号池授权：账号权限(用户ID,产品,角色) 是三站管理身份的唯一真源，本服务只写 产品=管理中心 这一行。
+// postgres_fdw 外部表不支持 ON CONFLICT，授权一律「先 UPDATE，影响 0 行再 INSERT」。
+const 授权更新语句 =
+  'UPDATE "账号权限" SET "角色" = $3, "授予人ID" = $4, "授予时间" = NOW() WHERE "用户ID" = $1 AND "产品" = $2';
+const 授权新增语句 = 'INSERT INTO "账号权限" ("用户ID", "产品", "角色", "授予人ID") VALUES ($1, $2, $3, $4)';
+const 回收语句 = 'DELETE FROM "账号权限" WHERE "用户ID" = $1 AND "产品" = $2';
 
 /** YH-108 缺省角色保持旧契约口径：不带 jiao_se 的调用等同授予/回收超管 */
 function 取申报角色(正文: Record<string, unknown>): GuanLiJiaoSe {
@@ -93,7 +88,7 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
     if (操作者?.yongHuId === 用户编号) {
       throw new 校验失败(取文案('管理写', '不能变更自己'));
     }
-    const 查 = await 池.query('SELECT "管理员", "运营", "审核员" FROM "用户" WHERE "ID" = $1 LIMIT 1', [用户编号]);
+    const 查 = await 池.query('SELECT "ID" FROM "用户" WHERE "ID" = $1 LIMIT 1', [用户编号]);
     if (查.rows.length === 0) {
       失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
       return;
@@ -104,15 +99,18 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
       return;
     }
     const 角色 = 取申报角色(正文);
-    const 授予 = 角色授予语句[角色];
     const 审计详情 = JSON.stringify({
       目标用户ID: 用户编号,
       角色,
       操作管理员: 操作者?.yongHuId ?? null,
     });
+    const 授权参数 = [用户编号, 管理产品, 角色, 操作者?.yongHuId ?? null];
     if (池.用事务) {
-      const 结果 = await 池.用事务(async (事务查) => {
-        const 更新 = await 事务查(授予, [用户编号]);
+      await 池.用事务(async (事务查) => {
+        const 更新 = await 事务查(授权更新语句, 授权参数);
+        if ((更新.rowCount ?? 0) === 0) {
+          await 事务查(授权新增语句, 授权参数);
+        }
         await 事务查('INSERT INTO "审计日志" ("用户ID", "IP", "事件类型", "详情", "类型") VALUES ($1, $2, $3, $4::jsonb, $5)', [
           操作者?.yongHuId ?? null,
           取真实IP(请求) ?? '',
@@ -120,17 +118,11 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
           审计详情,
           'guan_li',
         ]);
-        return { hang: 更新.rowCount ?? 0 };
       });
-      if (结果.hang === 0) {
-        失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
-        return;
-      }
     } else {
-      const 更新 = await 池.query(授予, [用户编号]);
+      const 更新 = await 池.query(授权更新语句, 授权参数);
       if ((更新.rowCount ?? 0) === 0) {
-        失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
-        return;
+        await 池.query(授权新增语句, 授权参数);
       }
       await 写审计(池, 请求, 'guan_li_shou_quan', 审计详情);
     }
@@ -151,7 +143,7 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
     if (操作者?.yongHuId === 用户编号) {
       throw new 校验失败(取文案('管理写', '不能变更自己'));
     }
-    const 查 = await 池.query('SELECT "管理员", "运营", "审核员" FROM "用户" WHERE "ID" = $1 LIMIT 1', [用户编号]);
+    const 查 = await 池.query('SELECT "ID" FROM "用户" WHERE "ID" = $1 LIMIT 1', [用户编号]);
     if (查.rows.length === 0) {
       失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
       return;
@@ -162,15 +154,15 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
       return;
     }
     const 角色 = 取申报角色(正文);
-    const 回收 = 角色回收语句[角色];
     const 审计详情 = JSON.stringify({
       目标用户ID: 用户编号,
       角色,
       操作管理员: 操作者?.yongHuId ?? null,
     });
+    const 回收参数 = [用户编号, 管理产品];
     if (池.用事务) {
-      const 结果 = await 池.用事务(async (事务查) => {
-        const 更新 = await 事务查(回收, [用户编号]);
+      await 池.用事务(async (事务查) => {
+        await 事务查(回收语句, 回收参数);
         await 事务查('INSERT INTO "审计日志" ("用户ID", "IP", "事件类型", "详情", "类型") VALUES ($1, $2, $3, $4::jsonb, $5)', [
           操作者?.yongHuId ?? null,
           取真实IP(请求) ?? '',
@@ -178,18 +170,9 @@ export function 创建管理写路由(写限流: RequestHandler): Router {
           审计详情,
           'guan_li',
         ]);
-        return { hang: 更新.rowCount ?? 0 };
       });
-      if (结果.hang === 0) {
-        失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
-        return;
-      }
     } else {
-      const 更新 = await 池.query(回收, [用户编号]);
-      if ((更新.rowCount ?? 0) === 0) {
-        失败响应(响应, 404, 取文案('账号', '账号不存在'), 错误码.记录未找到);
-        return;
-      }
+      await 池.query(回收语句, 回收参数);
       await 写审计(池, 请求, 'guan_li_hui_shou', 审计详情);
     }
     await 广播管理员失效(取缓存(请求), 用户编号);

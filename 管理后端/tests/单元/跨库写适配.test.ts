@@ -2,16 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
-import {
-  创建测试应用,
-  签发管理令牌,
-  授权头,
-  创建模拟池,
-  创建模拟缓存,
-  默认行,
-  测试用户编号,
-  type 记录查询,
-} from './测试辅助';
+import { 创建测试应用, 签发管理令牌, 授权头, 创建模拟池, 创建模拟缓存, 默认行, 测试用户编号, type 记录查询, 是角色查询, 角色行 } from './测试辅助';
 
 /**
  * 拆库后账号域表在项目库里是 postgres_fdw 同名外部表：
@@ -30,8 +21,8 @@ function 取语句(记录: 记录查询[], 前缀: string): string[] {
 function 封禁处理器(更新行数: (本次: number) => number, 插入行数: number) {
   let 更新次数 = 0;
   return (文本: string, 参数: unknown[]): Record<string, unknown>[] => {
-    if (文本.includes('SELECT "管理员", "运营", "审核员"')) {
-      return [{ 管理员: true, 运营: false, 审核员: false }];
+    if (是角色查询(文本)) {
+      return 角色行('chao_guan');
     }
     if (文本.startsWith('UPDATE "账号封禁"')) {
       更新次数 += 1;

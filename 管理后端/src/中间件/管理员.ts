@@ -43,13 +43,18 @@ export const 角色能力矩阵: Record<GuanLiJiaoSe, readonly GuanLiNengLi[]> =
 
 const 角色缓存 = new Map<string, { 值: GuanLiJiaoSe | null; 到期毫秒: number }>();
 
+/** 管理中心在统一号池里的产品标识：管理身份只认 账号权限 表里产品=管理中心 的那一行 */
+export const 管理产品 = '管理中心';
+
+/** 角色取值只认号池 账号权限.角色，未知值一律视为无角色（不猜、不从小写拼音变体兜底） */
 export function 取管理角色(行: Record<string, unknown>): GuanLiJiaoSe | null {
-  // YH-108 RBAC三角色：管理员旗标为超管；其余按审核/运营旗标划分，无旗标无管理权限
-  if (行['管理员'] === true) return 'chao_guan';
-  if (行['运营'] === true) return 'yun_ying';
-  if (行['审核员'] === true) return 'shen_he_yuan';
-  return null;
+  const 值 = 行['角色'];
+  return typeof 值 === 'string' && (管理角色清单 as readonly string[]).includes(值) ? (值 as GuanLiJiaoSe) : null;
 }
+
+/** 账号库单一真源：账号在 RanShaoZhiYun."账号权限" 里对本产品授了什么角色 */
+export const 取角色语句 =
+  'SELECT "角色" FROM "账号权限" WHERE "用户ID" = $1 AND "产品" = $2 LIMIT 1';
 
 export function 取角色能力(角色: GuanLiJiaoSe | null): readonly GuanLiNengLi[] {
   if (角色 === null) {
@@ -150,8 +155,8 @@ export async function 按用户编号取角色(用户编号: string, 池: 查询
   if (缓存项 && 缓存项.到期毫秒 > Date.now()) {
     return 缓存项.值;
   }
-  // YH-107 读写分离：角色判定只读用户旗标列，不读PII明文字段
-  const 结果 = await 池.query('SELECT "管理员", "运营", "审核员" FROM "用户" WHERE "ID" = $1 LIMIT 1', [用户编号]);
+  // YH-107 读写分离：角色判定只读 账号权限 的 角色 列，不读PII明文字段
+  const 结果 = await 池.query(取角色语句, [用户编号, 管理产品]);
   const 角色 = 结果.rows.length === 0 ? null : 取管理角色(结果.rows[0]);
   写入角色缓存(用户编号, 角色);
   return 角色;

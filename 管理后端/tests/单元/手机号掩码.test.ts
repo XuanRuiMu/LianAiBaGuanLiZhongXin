@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { 创建模拟池, 创建测试应用, 签发管理令牌, 授权头 } from './测试辅助';
+import { 创建模拟池, 创建测试应用, 签发管理令牌, 授权头, 是角色查询, 角色行 } from './测试辅助';
 
 const 编号 = '0a1b2c3d-0000-4000-8000-000000000001';
 
 function 建应用() {
   const { 池, 查询记录 } = 创建模拟池((文本) => {
-    if (文本.includes('SELECT "管理员"')) {
-      return [{ 管理员: true, 运营: false, 审核员: false }];
+    if (是角色查询(文本)) {
+      return 角色行('chao_guan');
     }
     if (文本.includes('COUNT(*)')) {
       return [{ 总数: '1' }];
@@ -18,9 +18,7 @@ function 建应用() {
         手机号: '+8613900000002',
         用户名: '测试超级管理员',
         昵称: '',
-        管理员: true,
-        运营: false,
-        审核员: false,
+        角色: 'chao_guan',
       }];
     }
     return [];

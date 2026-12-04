@@ -5,7 +5,7 @@ import path from 'node:path';
 import { 文案, 字段显示名, 取文案, 取字段显示名 } from '../../src/文案';
 import { 错误码, 全部错误码 } from '../../src/错误码';
 import { 创建应用 } from '../../src/应用';
-import { 创建模拟池, 创建模拟缓存, 签发管理令牌, 授权头, 创建测试应用 } from './测试辅助';
+import { 创建模拟池, 创建模拟缓存, 签发管理令牌, 授权头, 创建测试应用, 是角色查询, 角色行 } from './测试辅助';
 
 const 后端根 = path.resolve(__dirname, '..', '..');
 const 管理中心根 = path.resolve(后端根, '..');
@@ -423,8 +423,8 @@ describe('FP-07 改写后的可见提示与稳定码成对锁死', () => {
 
   function 缺表池(表名: string) {
     return 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) {
-        return [{ 管理员: true, 运营: true, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       throw new Error(`relation "${表名}" does not exist`);
     }).池;
@@ -586,8 +586,8 @@ describe('FP-07 改写后的可见提示与稳定码成对锁死', () => {
 
   it('不存在与状态冲突分码：404 与 409 不再混用', async () => {
     const 空更新 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       return [];
     }).池;
@@ -625,8 +625,8 @@ describe('FP-07 改写后的可见提示与稳定码成对锁死', () => {
     expect(越权.body.cuo_wu_ma).toBe(错误码.无管理身份);
 
     const 缺列 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       throw Object.assign(new Error('column "原文长度" does not exist'), { code: '42703' });
     }).池;
@@ -637,8 +637,8 @@ describe('FP-07 改写后的可见提示与稳定码成对锁死', () => {
     expect(JSON.stringify(模式.body)).not.toMatch(/42703|does not exist|SQLSTATE|column/);
 
     const 未知 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       throw new Error('boom');
     }).池;

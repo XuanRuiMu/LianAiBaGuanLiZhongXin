@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { 创建测试应用, 创建模拟池, 签发管理令牌, 授权头 } from './测试辅助';
+import { 创建测试应用, 创建模拟池, 签发管理令牌, 授权头, 是角色查询, 角色行 } from './测试辅助';
 import { 剥离控制字符, 清洗展示文本, 清洗行, 清洗行列表 } from '../../src/文本清洗';
 
 /**
@@ -24,8 +24,8 @@ const 控制字符样本: Array<[string, string]> = [
 ];
 
 function 管理员行(文本: string): Record<string, unknown>[] | null {
-  if (文本.includes('SELECT "管理员"')) {
-    return [{ 管理员: true, 运营: false, 审核员: false }];
+  if (是角色查询(文本)) {
+    return 角色行('chao_guan');
   }
   return null;
 }

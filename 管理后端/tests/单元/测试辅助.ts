@@ -9,10 +9,18 @@ export interface 记录查询 {
 
 export type 行处理器 = (文本: string, 参数: unknown[]) => Record<string, unknown>[];
 
+/** 角色判定查询的匹配口径：只认号池 账号权限 表，测试别另抄一份字符串 */
+export function 是角色查询(文本: string): boolean {
+  return 文本.includes('FROM "账号权限"');
+}
+
+export function 角色行(角色: string | null): Record<string, unknown>[] {
+  return 角色 === null ? [] : [{ 角色 }];
+}
+
 export function 默认行(文本: string): Record<string, unknown>[] {
-  // YH-108 RBAC三角色查询兼容：新SELECT含运营/审核员列，旧匹配仍命中
-  if (文本.includes('SELECT "管理员"')) {
-    return [{ 管理员: true, 运营: false, 审核员: false }];
+  if (是角色查询(文本)) {
+    return 角色行('chao_guan');
   }
   if (文本.includes('COUNT(*)')) {
     return [{ 总数: '3' }];
@@ -89,6 +97,7 @@ export function 创建测试应用(
       subscribe: (频道: string, 回调: (消息: string) => void) => Promise<() => void>;
     };
     管理员?: boolean;
+    角色?: string | null;
     旗标?: { 管理员?: boolean; 运营?: boolean; 审核员?: boolean };
     写上限?: number;
     读上限?: number;
@@ -96,14 +105,20 @@ export function 创建测试应用(
 ) {
   const 模拟池 = 创建模拟池((文本, _参数) => {
     void _参数;
-    if (文本.includes('SELECT "管理员"')) {
-      return [
-        {
-          管理员: 覆盖.旗标?.管理员 ?? 覆盖.管理员 ?? true,
-          运营: 覆盖.旗标?.运营 ?? false,
-          审核员: 覆盖.旗标?.审核员 ?? false,
-        },
-      ];
+    if (是角色查询(文本)) {
+      if (覆盖.角色 !== undefined) {
+        return 角色行(覆盖.角色);
+      }
+      if (覆盖.管理员 === false) {
+        return [];
+      }
+      if (覆盖.旗标?.运营 === true) {
+        return 角色行('yun_ying');
+      }
+      if (覆盖.旗标?.审核员 === true) {
+        return 角色行('shen_he_yuan');
+      }
+      return 角色行('chao_guan');
     }
     return 默认行(文本);
   });

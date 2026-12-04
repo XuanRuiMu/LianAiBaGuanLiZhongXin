@@ -128,7 +128,7 @@ function 取账号行派生列(sql列: string[]): string[] {
   const 体 = 源.slice(起, 源.indexOf('\n}', 起));
   const 新增 = [...体.matchAll(/\{ \.\.\.行, ([^:,]+):/g)].map((匹配) => 匹配[1].trim());
   const 剔除 = [...体.matchAll(/delete 副本\['([^']+)'\]/g)].map((匹配) => 匹配[1]);
-  if (新增.length === 0 || 剔除.length === 0) {
+  if (新增.length === 0) {
     throw new Error('补角色 的派生列读不到，列契约无法执行');
   }
   return [...sql列.filter((列名) => !剔除.includes(列名)), ...新增];

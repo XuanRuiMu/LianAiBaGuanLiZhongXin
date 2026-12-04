@@ -19,9 +19,14 @@ const 口令生成重试上限 = 32;
 /** 只插入、绝不改动既有行：手机号命中唯一键即跳过，二次执行不产生第二行 */
 export const 查重语句 = 'SELECT 1 AS "已存在" FROM "用户" WHERE "手机号" = $1 OR "用户名" = $2 LIMIT 1';
 export const 建号语句 =
-  'INSERT INTO "用户" ("手机号", "用户名", "密码哈希", "管理员", "运营", "审核员") ' +
-  'VALUES ($1, $2, $3, TRUE, TRUE, TRUE) ' +
+  'INSERT INTO "用户" ("手机号", "用户名", "密码哈希") ' +
+  'VALUES ($1, $2, $3) ' +
   'ON CONFLICT DO NOTHING RETURNING "ID"';
+
+/** 统一号池授权：测试超管要在三个产品里都是超管，写 账号权限 而不是历史旗标列 */
+export const 授权产品清单 = ['管理中心', '恋爱吧', 'GTA6'] as const;
+const 授权更新语句 = 'UPDATE "账号权限" SET "角色" = $3 WHERE "用户ID" = $1 AND "产品" = $2';
+const 授权新增语句 = 'INSERT INTO "账号权限" ("用户ID", "产品", "角色") VALUES ($1, $2, $3)';
 
 const 字母表达式 = /[A-Za-z]/;
 const 数字表达式 = /[0-9]/;
@@ -65,7 +70,14 @@ export async function 执行建号(
   if (结果.rows.length === 0) {
     return '已存在';
   }
-  await 补齐账号镜像(池, String(结果.rows[0].ID));
+  const 新编号 = String(结果.rows[0].ID);
+  await 补齐账号镜像(池, 新编号);
+  for (const 产品 of 授权产品清单) {
+    const 更新 = await 池.query(授权更新语句, [新编号, 产品, 'chao_guan']);
+    if ((更新.rowCount ?? 0) === 0) {
+      await 池.query(授权新增语句, [新编号, 产品, 'chao_guan']);
+    }
+  }
   return '已创建';
 }
 
@@ -112,7 +124,7 @@ export function 组装输出(结果: '已创建' | '已存在', 手机号: strin
     ].join('\n');
   }
   return [
-    '测试超管账号已创建（管理员/运营/审核员三旗标全开）。',
+    '测试超管账号已创建（统一号池 账号权限 三产品均授 chao_guan）。',
     `手机号：${手机号}`,
     `一次性口令：${口令}`,
     '口令只在此处输出一次，不写盘不入日志；忘记口令请按 docs/运维手册.md 的删除回滚语句删号后重跑本脚本。',

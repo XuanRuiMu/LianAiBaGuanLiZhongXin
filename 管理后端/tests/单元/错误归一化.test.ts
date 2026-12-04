@@ -6,7 +6,7 @@ import { 归一化错误, 可降级为表缺失, 错误类别 } from '../../src/
 import { 全部错误码, 错误注册表, 取错误定义 } from '../../src/错误码';
 import { 脱敏日志详情 } from '../../src/日志';
 import { 清空管理员缓存 } from '../../src/中间件/管理员';
-import { 创建模拟池, 创建模拟缓存, 签发管理令牌, 授权头, 创建测试应用 } from './测试辅助';
+import { 创建模拟池, 创建模拟缓存, 签发管理令牌, 授权头, 创建测试应用, 是角色查询, 角色行 } from './测试辅助';
 
 function 数据库错误(状态码: string, 消息: string): Error {
   return Object.assign(new Error(消息), { code: 状态码 });
@@ -105,10 +105,10 @@ describe('门禁与降级走同一归一化入口', () => {
 
   it('RBAC列缺失在门禁处暴露为模式缺失且不泄漏内部细节', async () => {
     const { 池 } = 创建模拟池((文本) => {
-      if (文本.includes('"运营", "审核员"')) {
-        throw 数据库错误('42703', 'column "运营" does not exist');
+      if (是角色查询(文本)) {
+        throw 数据库错误('42703', 'column "角色" does not exist');
       }
-      return [{ 管理员: true, 运营: false, 审核员: false }];
+      return 角色行('chao_guan');
     });
     const { 应用 } = 创建测试应用({ 池 });
     const 响应 = await request(应用).get('/api/guan-li/zhang-hao-lie-biao').set(授权头(签发管理令牌()));
@@ -120,8 +120,8 @@ describe('门禁与降级走同一归一化入口', () => {
 
   it('只读降级点：列缺失不再被吞成表未迁移', async () => {
     const { 池 } = 创建模拟池((文本) => {
-      if (文本.includes('"运营", "审核员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       throw 数据库错误('42703', 'column "原文长度" does not exist');
     });
@@ -133,8 +133,8 @@ describe('门禁与降级走同一归一化入口', () => {
 
   it('只读降级点：表缺失返回503失败包络', async () => {
     const { 池 } = 创建模拟池((文本) => {
-      if (文本.includes('"运营", "审核员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       throw new Error('relation "思考记录" does not exist');
     });
@@ -163,8 +163,8 @@ describe('FP-15 HTTP 与健康检查失败契约', () => {
     expect(不存在.body.traceId).toBe('fp15-not-found');
 
     const 空更新 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) {
-        return [{ 管理员: true, 运营: false, 审核员: false }];
+      if (是角色查询(文本)) {
+        return 角色行('chao_guan');
       }
       return [];
     }).池;

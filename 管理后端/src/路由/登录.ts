@@ -24,7 +24,7 @@ import {
   刷新令牌Cookie名,
   刷新令牌缓存前缀,
 } from '../会话';
-import { 取管理角色, 取角色能力, type GuanLiJiaoSe } from '../中间件/管理员';
+import { 按用户编号取角色, 取角色能力, type GuanLiJiaoSe } from '../中间件/管理员';
 import { 取真实IP } from '../真实IP';
 import type { 认证请求 } from '../中间件/认证';
 
@@ -95,7 +95,7 @@ async function 清失败(缓存: 缓存客户端 | undefined, 键: string): Prom
  * 避免「账号存在却永远登不上」这种只有连真库才暴露的偏差。
  */
 export const 登录取用户语句 =
-  'SELECT "ID", "手机号", "用户名", "密码哈希", "管理员", "运营", "审核员" FROM "用户" WHERE "手机号" = ANY($1::text[]) LIMIT 1';
+  'SELECT "ID", "手机号", "用户名", "密码哈希" FROM "用户" WHERE "手机号" = ANY($1::text[]) LIMIT 1';
 
 export function 手机号候选取值(手机号: string): string[] {
   const 候选 = [手机号, `+86${手机号}`];
@@ -156,8 +156,8 @@ export function 创建登录路由(写限流: RequestHandler): Router {
       await 记失败();
       throw new 校验失败(取文案('登录', '账号或密码错误'));
     }
-    // YH-108 三角色登录链路接通：超管/运营/审核员任一旗标即可登录，无旗标403
-    const 角色 = 取管理角色(目标);
+    // YH-108 三角色登录链路接通：角色只认号池 账号权限（产品=管理中心），无角色403
+    const 角色 = await 按用户编号取角色(String(目标['ID']), 池);
     if (角色 === null) {
       失败响应(响应, 403, 取文案('通用', '无管理员权限'), 错误码.无管理身份);
       return;
@@ -236,9 +236,9 @@ export function 创建登录路由(写限流: RequestHandler): Router {
       响应缓存不可用(响应, '管理登录', 错误, 请求);
       return;
     }
-    const 查 = await 池.query('SELECT "管理员", "运营", "审核员" FROM "用户" WHERE "ID" = $1 LIMIT 1', [目标编号]);
-    // YH-108 签票同口径：三角色任一可续，签票角色以本次查库结果为权威
-    const 角色 = 查.rows.length === 0 ? null : 取管理角色(查.rows[0]);
+
+    // YH-108 签票同口径：签票角色以本次查库（账号权限）结果为权威
+    const 角色 = await 按用户编号取角色(目标编号, 池);
     if (角色 === null) {
       失败响应(响应, 401, 取文案('登录', '刷新令牌无效'), 错误码.登录失效);
       return;

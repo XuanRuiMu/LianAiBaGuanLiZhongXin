@@ -3,15 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import {
-  创建测试应用,
-  签发管理令牌,
-  授权头,
-  创建模拟池,
-  创建模拟缓存,
-  默认行,
-  测试用户编号,
-} from './测试辅助';
+import { 创建测试应用, 签发管理令牌, 授权头, 创建模拟池, 创建模拟缓存, 默认行, 测试用户编号, 是角色查询, 角色行 } from './测试辅助';
 import {
   按用户编号取角色,
   取角色能力,
@@ -30,12 +22,10 @@ import {
  * 根因：门禁已按三角色分流，但登录与签票只认 管理员 单列，运营/审核员「能查不能登」。
  */
 
-type 旗标组 = { 管理员: boolean; 运营: boolean; 审核员: boolean };
-
-const 角色旗标: Record<GuanLiJiaoSe, 旗标组> = {
-  chao_guan: { 管理员: true, 运营: false, 审核员: false },
-  yun_ying: { 管理员: false, 运营: true, 审核员: false },
-  shen_he_yuan: { 管理员: false, 运营: false, 审核员: true },
+const 角色旗标: Record<GuanLiJiaoSe, Record<string, unknown>> = {
+  chao_guan: { 角色: 'chao_guan' },
+  yun_ying: { 角色: 'yun_ying' },
+  shen_he_yuan: { 角色: 'shen_he_yuan' },
 };
 
 const 只读路由 = [
@@ -80,9 +70,8 @@ const 写路由全集 = [
 ];
 
 function 建应用(角色: GuanLiJiaoSe | null) {
-  const 旗标 = 角色 === null ? { 管理员: false, 运营: false, 审核员: false } : 角色旗标[角色];
   const 自备 = 创建模拟池((文本) => {
-    if (文本.includes('SELECT "管理员"')) return [{ ...旗标 }];
+    if (是角色查询(文本)) return 角色行(角色);
     return 默认行(文本);
   });
   const 建 = 创建测试应用({ 池: 自备.池, 写上限: 200 });
@@ -305,12 +294,12 @@ describe('YH-108 令牌载荷不可信：伪造角色不能提权', () => {
 
 describe('YH-108 角色缓存失效通道', () => {
   function 角色查询计数(记录: Array<{ 文本: string; 参数: unknown[] }>, 用户编号: string): number {
-    return 记录.filter((项) => 项.文本.includes('SELECT "管理员", "运营", "审核员"') && String(项.参数[0] ?? '') === 用户编号).length;
+    return 记录.filter((项) => 是角色查询(项.文本) && String(项.参数[0] ?? '') === 用户编号).length;
   }
 
   it('同用户二次判定命中缓存不再查库，失效后重新查库', async () => {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.yun_ying];
+      if (是角色查询(文本)) return [角色旗标.yun_ying];
       return 默认行(文本);
     });
     清空管理员缓存();
@@ -327,7 +316,7 @@ describe('YH-108 角色缓存失效通道', () => {
     清空管理员缓存();
     await 订阅失效广播(模拟缓存.缓存 as never);
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.shen_he_yuan];
+      if (是角色查询(文本)) return [角色旗标.shen_he_yuan];
       return 默认行(文本);
     });
     expect(await 按用户编号取角色(测试用户编号, 自备.池)).toBe('shen_he_yuan');
@@ -344,7 +333,7 @@ describe('YH-108 角色缓存失效通道', () => {
 
   it('授予/回收角色写操作后目标角色缓存立即失效，不等过期', async () => {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.chao_guan];
+      if (是角色查询(文本)) return [角色旗标.chao_guan];
       return 默认行(文本);
     });
     const 模拟缓存 = 创建模拟缓存();
@@ -376,7 +365,7 @@ describe('YH-108 角色缓存失效通道', () => {
   it('账号封禁只失效被处置账号，IP 封禁不得清空全量角色缓存', async () => {
     const 被处置编号 = '66666666-6666-4666-8666-666666666666';
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.chao_guan];
+      if (是角色查询(文本)) return [角色旗标.chao_guan];
       return 默认行(文本);
     });
     清空管理员缓存();
@@ -391,7 +380,7 @@ describe('YH-108 角色缓存失效通道', () => {
     expect(ip封.status).toBe(201);
     expect(await 按用户编号取角色(测试用户编号, 自备.池)).toBe('chao_guan');
     expect(await 按用户编号取角色(被处置编号, 自备.池)).toBe('chao_guan');
-    expect(角色查询计数(查询记录, 测试用户编号), 'IP 封禁不改任何人的角色旗标，不得触发全量失效').toBe(1);
+    expect(角色查询计数(查询记录, 测试用户编号), 'IP 封禁不改任何人的角色行，不得触发全量失效').toBe(1);
     expect(角色查询计数(查询记录, 被处置编号)).toBe(1);
     const 号封 = await request(应用).post('/api/guan-li/feng-jin').set(头).send({ yong_hu_id: 被处置编号, yuan_yin: 'fan-zuo-bi' });
     expect(号封.status).toBe(201);
@@ -403,7 +392,7 @@ describe('YH-108 角色缓存失效通道', () => {
 
   it('广播发布失败不抛错且本地失效仍然生效', async () => {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.chao_guan];
+      if (是角色查询(文本)) return [角色旗标.chao_guan];
       return 默认行(文本);
     });
     const 坏缓存 = 创建模拟缓存().缓存;
@@ -420,7 +409,7 @@ describe('YH-108 角色缓存失效通道', () => {
 
   it('角色缓存有规模上限，异常编号刷不出无界内存', async () => {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.yun_ying];
+      if (是角色查询(文本)) return [角色旗标.yun_ying];
       return 默认行(文本);
     });
     清空管理员缓存();
@@ -437,27 +426,26 @@ describe('YH-108 角色缓存失效通道', () => {
 describe('YH-108 授予回收角色列口径', () => {
   function 超管应用() {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.chao_guan];
+      if (是角色查询(文本)) return [角色旗标.chao_guan];
       return 默认行(文本);
     });
     const 建 = 创建测试应用({ 池: 自备.池, 写上限: 200 });
     return { ...建, 头: 授权头(签发管理令牌({ yongHuId: '55555555-5555-4555-8555-555555555555' })) };
   }
 
-  it('jiao_se 三值分别命中对应旗标列，缺省仍按超管列', async () => {
-    const 期望列: Record<GuanLiJiaoSe, string> = { chao_guan: '"管理员"', yun_ying: '"运营"', shen_he_yuan: '"审核员"' };
+  it('jiao_se 三值分别写进 账号权限 的角色列，缺省仍按超管', async () => {
     for (const 角色 of ['chao_guan', 'yun_ying', 'shen_he_yuan'] as GuanLiJiaoSe[]) {
       const { 应用, 头, 查询记录 } = 超管应用();
       const 授 = await request(应用).post('/api/guan-li/shou-quan').set(头).send({ yong_hu_id: 测试用户编号, jiao_se: 角色, que_ren: true });
       expect(授.status).toBe(200);
-      expect(查询记录.some((项) => 项.文本.startsWith('UPDATE "用户" SET ') && 项.文本.includes(`SET ${期望列[角色]} = TRUE`))).toBe(true);
+      expect(查询记录.some((项) => 项.文本.includes('"账号权限"') && 项.参数[1] === '管理中心' && 项.参数[2] === 角色)).toBe(true);
       const 收 = await request(应用).post('/api/guan-li/hui-shou').set(头).send({ yong_hu_id: 测试用户编号, jiao_se: 角色, que_ren: true });
       expect(收.status).toBe(200);
-      expect(查询记录.some((项) => 项.文本.startsWith('UPDATE "用户" SET ') && 项.文本.includes(`SET ${期望列[角色]} = FALSE`))).toBe(true);
+      expect(查询记录.some((项) => 项.文本.startsWith('DELETE FROM "账号权限"') && 项.参数[1] === '管理中心')).toBe(true);
       查询记录.length = 0;
       const 缺省 = await request(应用).post('/api/guan-li/shou-quan').set(头).send({ yong_hu_id: 测试用户编号, que_ren: true });
       expect(缺省.status).toBe(200);
-      expect(查询记录.some((项) => 项.文本.includes('SET "管理员" = TRUE'))).toBe(true);
+      expect(查询记录.some((项) => 项.文本.includes('"账号权限"') && 项.参数[2] === 'chao_guan')).toBe(true);
     }
   });
 
@@ -466,7 +454,7 @@ describe('YH-108 授予回收角色列口径', () => {
     const 响应 = await request(应用).post('/api/guan-li/shou-quan').set(头).send({ yong_hu_id: 测试用户编号, jiao_se: 'zhi_dai_wei', que_ren: true });
     expect(响应.status).toBe(400);
     expect(响应.body.cuo_wu_ma).toBe('CAN_SHU_CUO_WU');
-    expect(查询记录.some((项) => 项.文本.startsWith('UPDATE "用户"'))).toBe(false);
+    expect(查询记录.some((项) => /^(UPDATE|INSERT INTO|DELETE FROM) "账号权限"/.test(项.文本))).toBe(false);
   });
 
   it('SQL注入型角色值被白名单拒绝', async () => {
@@ -476,12 +464,12 @@ describe('YH-108 授予回收角色列口径', () => {
       .set(头)
       .send({ yong_hu_id: 测试用户编号, jiao_se: '管理员"; DROP TABLE "用户" --', que_ren: true });
     expect(响应.status).toBe(400);
-    expect(查询记录.some((项) => 项.文本.startsWith('UPDATE "用户"'))).toBe(false);
+    expect(查询记录.some((项) => /^(UPDATE|INSERT INTO|DELETE FROM) "账号权限"/.test(项.文本))).toBe(false);
   });
 
   it('回收角色后吊销既有会话，运营身份也不能绕过', async () => {
     const 自备 = 创建模拟池((文本) => {
-      if (文本.includes('SELECT "管理员"')) return [角色旗标.yun_ying];
+      if (是角色查询(文本)) return [角色旗标.yun_ying];
       return 默认行(文本);
     });
     const { 应用, 缓存表 } = 创建测试应用({ 池: 自备.池, 写上限: 200 });

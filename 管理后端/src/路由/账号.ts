@@ -31,13 +31,9 @@ function 掩码手机号(原始: unknown): string {
   return `${本地号.slice(0, 3)}****${本地号.slice(7)}`;
 }
 
-/** YH-108 三角色口径：角色由服务端按三旗标列推导，三列原始布尔一律不外传，前端不得拿任一单列当二值权限判断 */
+/** YH-108 三角色口径：角色取号池 账号权限（产品=管理中心）的单列值，前端不得自推权限 */
 function 补角色(行: Record<string, unknown>): Record<string, unknown> {
-  const 副本: Record<string, unknown> = { ...行, 角色: 取管理角色(行) };
-  delete 副本['管理员'];
-  delete 副本['运营'];
-  delete 副本['审核员'];
-  return 副本;
+  return { ...行, 角色: 取管理角色(行) };
 }
 
 function 脱敏列表行(行: Record<string, unknown>): Record<string, unknown> {
@@ -81,9 +77,9 @@ async function 记敏感读审计(池: 查询池, 请求: Request, 目标用户:
 }
 
 const 列表列 =
-  'u."ID", u."手机号", u."用户名", u."昵称", z."默认性别", u."管理员", u."运营", u."审核员", z."人设标签", u."签名", u."创建时间", f."级别" AS "封禁级别", f."违规次数" AS "违规次数", f."申诉状态" AS "申诉状态", f."解封时间" AS "账号解封时间"';
+  'u."ID", u."手机号", u."用户名", u."昵称", z."默认性别", q."角色", z."人设标签", u."签名", u."创建时间", f."级别" AS "封禁级别", f."违规次数" AS "违规次数", f."申诉状态" AS "申诉状态", f."解封时间" AS "账号解封时间"';
 const 列表来源 =
-  'FROM "用户" u LEFT JOIN "用户恋爱资料" z ON z."用户ID" = u."ID" LEFT JOIN "账号封禁" f ON f."用户ID" = u."ID"';
+  'FROM "用户" u LEFT JOIN "用户恋爱资料" z ON z."用户ID" = u."ID" LEFT JOIN "账号权限" q ON q."用户ID" = u."ID" AND q."产品" = \'管理中心\' LEFT JOIN "账号封禁" f ON f."用户ID" = u."ID"';
 
 export function 创建账号路由(): Router {
   const 路由 = Router();
