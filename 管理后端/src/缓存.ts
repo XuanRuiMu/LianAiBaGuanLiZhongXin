@@ -5,6 +5,8 @@ import { 日志 } from './日志';
 export interface 缓存客户端 {
   get: (键: string) => Promise<string | null>;
   set: (键: string, 值: string, 存活秒?: number) => Promise<unknown>;
+  /** 仅当键不存在时写入，返回是否抢到；用于「同一件事只做一次」的去重 */
+  setNx: (键: string, 值: string, 存活秒: number) => Promise<boolean>;
   del: (键: string) => Promise<unknown>;
   publish: (频道: string, 消息: string) => Promise<unknown>;
   subscribe: (频道: string, 回调: (消息: string) => void) => Promise<() => void>;
@@ -43,6 +45,12 @@ class 真实缓存 implements 缓存客户端 {
       return this.客户端.set(键, 值, 'EX', 存活秒);
     }
     return this.客户端.set(键, 值);
+  }
+
+  async setNx(键: string, 值: string, 存活秒: number): Promise<boolean> {
+    await this.确保连接();
+    const jieGuo = await this.客户端.set(键, 值, 'EX', 存活秒, 'NX');
+    return jieGuo === 'OK';
   }
 
   async del(键: string): Promise<unknown> {

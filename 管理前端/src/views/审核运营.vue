@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { 审核列表, 审核新建, 审核初审, 审核复审, 审核多项处理, 处理记录列表, type 表格行 } from '../api/管理';
+import { 审核列表, 审核新建, 审核初审, 审核复审, 审核多项处理, 审核发布, 处理记录列表, type 表格行 } from '../api/管理';
 import type { 分页信息 } from '../api/请求';
 import { 创建请求错误状态, 执行请求 } from '../api/错误展示';
 import { 默认每页条数, 默认页码 } from '../配置';
@@ -50,6 +50,27 @@ const 被举报内容 = ref('');
 const 评审目标 = ref('');
 const 评审备注 = ref('');
 const 多项目标 = ref('');
+const 发布目标 = ref('');
+type 发布动作 = 'fa_bu' | 'xia_xian' | 'jie_shu';
+type 发布区块项 = {
+  键: string;
+  动作清单: ReadonlyArray<{ 动作: 发布动作; 文案: string; 测试标识: string }>;
+};
+const 发布区块 = computed<ReadonlyArray<发布区块项>>(() => {
+  if (当前标签.value !== 'gong_gao' && 当前标签.value !== 'huo_dong' && 当前标签.value !== 'shi_yan') {
+    return [];
+  }
+  const 动作清单 = 当前标签.value === 'gong_gao'
+    ? [
+      { 动作: 'fa_bu' as const, 文案: 审核文案.发布按钮, 测试标识: 'fa-bu-an-niu' },
+      { 动作: 'xia_xian' as const, 文案: 审核文案.下线按钮, 测试标识: 'xia-xian-an-niu' },
+    ]
+    : [
+      { 动作: 'fa_bu' as const, 文案: 审核文案.发布按钮, 测试标识: 'fa-bu-an-niu' },
+      { 动作: 'jie_shu' as const, 文案: 审核文案.结束按钮, 测试标识: 'jie-shu-an-niu' },
+    ];
+  return [{ 键: 'fa-bu', 动作清单 }];
+});
 const 加载中 = ref(false);
 const 错误状态 = 创建请求错误状态();
 const {
@@ -163,6 +184,22 @@ async function 提交多项处理(通过: boolean): Promise<void> {
       成功提示.value = 审核文案.处理多项成功;
       await 查询();
     }, () => 提交多项处理(通过));
+  });
+}
+
+async function 提交发布(动作: 发布动作): Promise<void> {
+  const 目标 = 发布目标.value.trim();
+  if (目标 === '') {
+    return;
+  }
+  const 确认说明 = 动作 === 'fa_bu' ? 审核文案.发布确认说明 : 动作 === 'xia_xian' ? 审核文案.下线确认说明 : 审核文案.结束确认说明;
+  const 成功文案 = 动作 === 'fa_bu' ? 审核文案.发布成功 : 动作 === 'xia_xian' ? 审核文案.下线成功 : 审核文案.结束成功;
+  成功提示.value = '';
+  请求二次确认(确认说明, async () => {
+    await 执行请求(错误状态, undefined, () => 审核发布(当前标签.value, { mu_biao_id: 目标, dong_zuo: 动作, que_ren: true }), async () => {
+      成功提示.value = 成功文案;
+      await 查询();
+    }, () => 提交发布(动作));
   });
 }
 
@@ -436,6 +473,38 @@ onMounted(() => {
         {{ 审核文案.驳回标签 }}
       </button>
     </div>
+    <template
+      v-for="区块 in 发布区块"
+      :key="区块.键"
+    >
+      <h3 class="记录题">
+        {{ 审核文案.发布标题 }}
+      </h3>
+      <p class="页眉说明">
+        {{ 审核文案.发布组说明 }}
+      </p>
+      <div class="账簿">
+        <label class="字段">
+          {{ 审核文案.目标编号列 }}
+          <input
+            v-model="发布目标"
+            class="输入"
+            maxlength="36"
+            data-testid="fa-bu-mu-biao"
+          >
+        </label>
+        <button
+          v-for="项 in 区块.动作清单"
+          :key="项.动作"
+          type="button"
+          class="按钮次"
+          :data-testid="项.测试标识"
+          @click="提交发布(项.动作)"
+        >
+          {{ 项.文案 }}
+        </button>
+      </div>
+    </template>
     <h3 class="记录题">
       {{ 审核文案.处理记录标签 }}
     </h3>

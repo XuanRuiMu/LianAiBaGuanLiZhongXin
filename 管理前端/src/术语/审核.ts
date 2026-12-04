@@ -27,6 +27,10 @@ export const 复审 = '复审';
 export const 处理多项 = '处理多项';
 export const 通过 = '通过';
 export const 驳回 = '驳回';
+export const 发布 = '发布';
+export const 下线 = '下线';
+export const 结束 = '结束';
+export const 发布下线 = '发布下线';
 export const 已提交新建 = '已提交新建';
 export const 已提交评审 = '已提交评审';
 export const 已提交多项处理 = '已提交多项处理';
@@ -67,6 +71,10 @@ export const 审核术语 = {
   已提交新建,
   已提交评审,
   已提交多项处理,
+  发布,
+  下线,
+  结束,
+  发布下线,
   新建确认说明,
   评审确认说明,
   多项处理确认说明,
