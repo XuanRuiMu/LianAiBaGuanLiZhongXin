@@ -15,6 +15,7 @@ services:
       APP_ENV: ${APP_ENV:-prod}
     networks:
       - lianaiba-network
+      - bendiku-network
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3100/api/jian-kang').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\" || exit 1"]
       interval: 30s
@@ -33,6 +34,7 @@ services:
         required: false
     networks:
       - lianaiba-network
+      - bendiku-network
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"]
       interval: 30s
@@ -68,6 +70,7 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - lianaiba-network
+      - bendiku-network
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:5678/healthz || exit 1"]
       interval: 30s
@@ -79,6 +82,9 @@ networks:
   lianaiba-network:
     # YH-142 compose自举：默认自建网，外部网覆写禁换机起不来
     driver: bridge
+  # 数据库/Redis 统一由 总控制台/本地数据库 的 bendiku 栈提供，容器内按服务名直连
+  bendiku-network:
+    external: true
 
 volumes:
   n8n_data:
