@@ -318,6 +318,8 @@ describe('新反馈扫描与邮件', () => {
   it('SMTP 客户端按标准命令序列投递，主题按 UTF-8 编码，正文 base64', async () => {
     const 收到: string[] = [];
     const 服务 = net.createServer((套接字) => {
+      // 客户端投递完就关连接，服务端套接字可能读到 ECONNRESET；不挂 error 会变成未捕获异常、整轮测试退 1
+      套接字.on('error', () => undefined);
       套接字.write('220 test.local ESMTP\r\n');
       let 缓冲 = '';
       套接字.on('data', (块) => {
