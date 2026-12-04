@@ -18,7 +18,7 @@ import {
   账号申诉状态白名单,
   严重程度白名单,
 } from '../校验';
-import type { 查询池 } from '../数据库';
+import type { 查询池, 查询结果 } from '../数据库';
 import type { 认证请求 } from '../中间件/认证';
 import type { 缓存客户端 } from '../缓存';
 import { 广播管理员失效 } from '../中间件/管理员';
@@ -115,7 +115,7 @@ export function 创建封禁路由(写限流: RequestHandler): Router {
       }
       解封时间 = new Date(毫秒).toISOString();
     }
-    type 查函数 = (文本: string, 参数?: unknown[]) => Promise<unknown>;
+    type 查函数 = (文本: string, 参数?: unknown[]) => Promise<查询结果>;
     const 操作者 = (请求 as 认证请求).登录用户;
     const 详情 = JSON.stringify({
       目标用户ID: 用户编号 ?? null,
@@ -126,12 +126,24 @@ export function 创建封禁路由(写限流: RequestHandler): Router {
       执行方式: 地址 === undefined ? '账号封禁并留痕' : 'IP封禁并留痕',
       操作管理员: 操作者?.yongHuId ?? null,
     });
+    const 累记封禁语句 =
+      'UPDATE "账号封禁" SET "违规次数" = "违规次数" + 1, "级别" = $2, "解封时间" = $3, "最后原因" = $4, "申诉状态" = \'wu\', "更新时间" = NOW() WHERE "用户ID" = $1';
+    const 首记封禁语句 =
+      'INSERT INTO "账号封禁" ("用户ID", "违规次数", "级别", "解封时间", "最后原因", "申诉状态", "更新时间") VALUES ($1, 1, $2, $3, $4, \'wu\', NOW()) ON CONFLICT DO NOTHING';
+    const 记封禁 = async (查: 查函数): Promise<void> => {
+      const 更新 = await 查(累记封禁语句, [用户编号, 级别, 解封时间, 原因]);
+      if ((更新.rowCount ?? 0) > 0) {
+        return;
+      }
+      const 插入 = await 查(首记封禁语句, [用户编号, 级别, 解封时间, 原因]);
+      if ((插入.rowCount ?? 0) > 0) {
+        return;
+      }
+      await 查(累记封禁语句, [用户编号, 级别, 解封时间, 原因]);
+    };
     const 二写合一 = async (查: 查函数): Promise<void> => {
       if (用户编号 !== undefined) {
-        await 查(
-          'INSERT INTO "账号封禁" ("用户ID", "违规次数", "级别", "解封时间", "最后原因", "申诉状态", "更新时间") VALUES ($1, 1, $2, $3, $4, \'wu\', NOW()) ON CONFLICT ("用户ID") DO UPDATE SET "违规次数" = "账号封禁"."违规次数" + 1, "级别" = $2, "解封时间" = $3, "最后原因" = $4, "申诉状态" = \'wu\', "更新时间" = NOW()',
-          [用户编号, 级别, 解封时间, 原因],
-        );
+        await 记封禁(查);
       }
       if (地址 !== undefined) {
         await 查('INSERT INTO "封禁记录" ("IP", "原因", "严重程度", "解封时间") VALUES ($1, $2, $3, $4)', [

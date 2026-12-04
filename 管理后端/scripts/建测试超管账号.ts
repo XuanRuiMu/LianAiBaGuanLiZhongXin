@@ -17,10 +17,11 @@ const 口令最大长度 = 200;
 const 口令生成重试上限 = 32;
 
 /** 只插入、绝不改动既有行：手机号命中唯一键即跳过，二次执行不产生第二行 */
+export const 查重语句 = 'SELECT 1 AS "已存在" FROM "用户" WHERE "手机号" = $1 OR "用户名" = $2 LIMIT 1';
 export const 建号语句 =
   'INSERT INTO "用户" ("手机号", "用户名", "密码哈希", "管理员", "运营", "审核员") ' +
   'VALUES ($1, $2, $3, TRUE, TRUE, TRUE) ' +
-  'ON CONFLICT ("手机号") DO NOTHING RETURNING "ID"';
+  'ON CONFLICT DO NOTHING RETURNING "ID"';
 
 const 字母表达式 = /[A-Za-z]/;
 const 数字表达式 = /[0-9]/;
@@ -55,9 +56,31 @@ export async function 执行建号(
   if (!满足口令规则(口令)) {
     throw new 校验失败(`口令不满足管理端登录复杂度（${口令最小长度}-${口令最大长度} 位且同时含字母与数字）`);
   }
+  const 已有 = await 池.query(查重语句, [白名单手机号, 用户名]);
+  if (已有.rows.length > 0) {
+    return '已存在';
+  }
   const 哈希 = await bcrypt.hash(口令, 哈希代价);
   const 结果 = await 池.query(建号语句, [白名单手机号, 用户名, 哈希]);
-  return 结果.rows.length > 0 ? '已创建' : '已存在';
+  if (结果.rows.length === 0) {
+    return '已存在';
+  }
+  await 补齐账号镜像(池, String(结果.rows[0].ID));
+  return '已创建';
+}
+
+const 镜像表清单 = ['用户编号', '游戏用户编号'] as const;
+
+async function 补齐账号镜像(池: 查询池, 用户ID: string): Promise<void> {
+  for (const 表名 of 镜像表清单) {
+    try {
+      await 池.query(`INSERT INTO "${表名}" ("ID") VALUES ($1) ON CONFLICT DO NOTHING`, [用户ID]);
+    } catch (错误) {
+      if ((错误 as { code?: string }).code !== '42P01') {
+        throw 错误;
+      }
+    }
+  }
 }
 
 const 连接类状态码 = new Set(['28000', '3D000', '08001', '08006', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH']);
